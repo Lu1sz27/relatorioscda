@@ -260,6 +260,9 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
             <label class="check"><input type="checkbox" id="f-resgate" data-k="resgate"> Houve resgate (trocou para outro veículo)</label>
             <label class="check"><input type="checkbox" id="f-fugaAgua" data-k="fugaAgua"> Fuga aquática (pulou na água)</label>
           </div>
+          <label>Como terminou a fuga de carro
+            <select id="f-fimFuga" data-k="fimFuga"><option value="">Não informar</option><option value="parou">Parou o veículo e se rendeu</option><option value="colisao">Colidiu o veículo</option><option value="cercado">Foi cercado pelas viaturas</option></select>
+          </label>
           <label class="full">Relato (pode editar à mão)
             <textarea id="f-relato" data-k="relato" rows="7" placeholder="O relato aparece aqui depois que você escolher a QRU. Você pode editar à mão."></textarea>
           </label>
@@ -378,7 +381,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
           <div class="full checks">
             <label class="check"><input type="checkbox" id="b-pit" data-bk="pit"> Manobra P.I.T aplicada no veículo principal</label>
             <label class="check"><input type="checkbox" id="b-box" data-bk="box"> BOX aplicado (só nos ranks A e S)</label>
-            <label class="check"><input type="checkbox" id="b-spike" data-bk="spike"> Spike utilizada no veículo principal</label>
+            <label class="check"><input type="checkbox" id="b-spike" data-bk="spike"> Spike utilizada no veículo principal (só rank S)</label>
             <label class="check"><input type="checkbox" id="b-inop" data-bk="inop"> Veículo principal ficou inoperante (stall)</label>
             <label class="check"><input type="checkbox" id="b-fugaPe" data-bk="fugaPe"> Os indivíduos tentaram fuga a pé e foram capturados</label>
             <label class="check"><input type="checkbox" id="b-disparos" data-bk="disparos"> Houve disparos contra a guarnição</label>
@@ -607,7 +610,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       fugaVeic: false, inop: false, fugaPe: false, resgate: false, fugaAgua: false,
       resgates: [],
       relato: "", relatoManual: false,
-      semVeiculo: false, modelo: "", placa: "", dono: "", cor: "",
+      fimFuga: "", semVeiculo: false, modelo: "", placa: "", dono: "", cor: "",
       items: [], revistaPor: "", obsExtra: "",
       relatorio: "", conducao: "", revVeic: "", apreVeic: ""
     };
@@ -643,7 +646,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     "atms e registradoras": { c: "praticando roubo a ATM/registradora" },
     "disparo de arma de fogo": { c: "efetuando disparos de arma de fogo", cod: 3 },
     "roubo de veiculo": { c: "praticando roubo de veículo", v: true, cod: 2 },
-    "procurado": { c: "sendo identificado como procurado", cod: 2 },
+    "procurado": { c: "identificado(s) como procurado(s)", cod: 2 },
     "desobediencia": { c: "desobedecendo à ordem de parada", v: true }
   };
   var INTENS = {
@@ -652,6 +655,11 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     3: "alta intensidade, Cód. 3, com 3 unidades em posicionamento Felony (leque)"
   };
 
+  var FIMFUGA = {
+    parou: "Após acompanhamento, o indivíduo parou o veículo{fin} e se rendeu.",
+    colisao: "Após acompanhamento, o indivíduo colidiu o veículo{fin}.",
+    cercado: "Após acompanhamento, o indivíduo foi cercado pelas viaturas{fin} e não teve mais por onde fugir."
+  };
   function genRelato() {
     if (!S.ocorrencia.trim()) return "";
     var oc = (S.ocorrencia || "ocorrência").trim();
@@ -660,7 +668,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     var reg = S.localQru.trim() ? " na região do " + S.localQru.trim() : "";
     var org = norm(S.origem || "central");
     var modelo = S.modelo.trim();
-    var vehMention = !!(q && q.v && !S.semVeiculo && modelo);
+    var vehMention = !!((q && q.v || S.fugaVeic) && !S.semVeiculo && modelo);
     var vp = vehMention ? " a bordo de um veículo " + modelo : "";
     var fin = S.localFinal.trim();
     var isDes = norm(S.ocorrencia) === "desobediencia";
@@ -678,7 +686,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     } else if (org === "uso de equipamento restrito e ocultacao facial") {
       t = "Durante o patrulhamento nas proximidades de uma QRU de " + oc + reg + ", identificamos o(s) requerente(s)" + vp + " fazendo uso de equipamento restrito e ocultação facial, em fundada suspeita de envolvimento " + (q ? "nessa ocorrência." : "no(s) referido(s) delito(s).");
     } else {
-      t = "Recebemos uma denúncia" + (S.origem.trim() ? " (via " + S.origem.trim().toLowerCase() + ")" : "") + ", de uma QRU de " + oc + reg + ", Ao se deslocar para o referido local, encontramos o(s) requerente(s) " + crime + vp + ".";
+      t = "Recebemos uma denúncia" + (S.origem.trim() ? " (via " + S.origem.trim().toLowerCase() + ")" : "") + ", de uma QRU de " + oc + reg + ". Ao se deslocar para o referido local, encontramos o(s) requerente(s) " + crime + vp + ".";
     }
 
     var peSemVeic = !S.fugaVeic && S.fugaPe;
@@ -688,6 +696,8 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
         t += " Minutos depois, o mesmo ficou inoperante em seu veículo" + (modelo && !vehMention ? " " + modelo : "");
         if (fin) t += ", na região do " + fin;
         t += ".";
+      } else if (!S.fugaPe && S.fimFuga && FIMFUGA[S.fimFuga]) {
+        t += " " + FIMFUGA[S.fimFuga].replace("{fin}", fin ? " na região do " + fin : "");
       }
     } else if (peSemVeic) {
       t += isDes ? " O indivíduo desobedeceu à ordem de parada e iniciou tentativa de fuga a pé." : " Após aviso sonoro, luminoso e verbal, o indivíduo não acatou a ordem de parada e iniciou tentativa de fuga a pé.";
@@ -708,7 +718,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     if (peSemVeic) {
       t += " O mesmo foi" + cap + " e conduzido até o departamento policial para prisão.";
     } else if (S.fugaPe) {
-      t += " Iniciou tentativa de fuga a pé, porém foi" + cap + " e conduzido até o departamento policial para prisão.";
+      t += " Em seguida, o indivíduo desembarcou e iniciou tentativa de fuga a pé, porém foi" + cap + " e conduzido até o departamento policial para prisão.";
     } else {
       t += (isDes ? " Após acompanhamento, o mesmo foi abordado" : " O mesmo foi abordado") + (q && q.cod ? " (abordagem de " + INTENS[q.cod] + ")" : "") + " e conduzido até o departamento policial para prisão.";
     }
@@ -760,7 +770,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     L.push("");
     L.push("👮‍♂️ RESPONSABILIDADES:");
     L.push("→ Relatório: " + S.relatorio.trim());
-    L.push("→ Conducao: " + S.conducao.trim());
+    L.push("→ Condução: " + S.conducao.trim());
     if (!S.semVeiculo) {
       L.push("→ Revista do veículo: " + S.revVeic.trim());
       L.push("→ Apreensão do veículo: " + S.apreVeic.trim());
@@ -839,6 +849,8 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
   }
 
   function update() {
+    if (S.semVeiculo && S.fugaVeic) { S.fugaVeic = false; $("f-fugaVeic").checked = false; }
+    if (!S.fugaVeic || S.inop || S.fugaPe) { S.fimFuga = ""; $("f-fimFuga").value = ""; }
     var temFuga = S.fugaVeic || S.fugaPe;
     if (!S.fugaVeic) { S.inop = false; S.resgate = false; $("f-inop").checked = false; $("f-resgate").checked = false; }
     if (!temFuga) { S.fugaAgua = false; $("f-fugaAgua").checked = false; }
@@ -846,6 +858,9 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     if (!S.relatoManual) { S.relato = genRelato(); $("f-relato").value = S.relato; }
     $("btn-regen").hidden = !S.relatoManual;
     $("relato-state").textContent = S.relatoManual ? "Você editou o relato à mão. Mudar os campos acima não altera mais esse texto." : "Texto montado automaticamente pelos campos acima.";
+    $("f-fugaVeic").disabled = S.semVeiculo;
+    $("f-semVeiculo").disabled = S.fugaVeic;
+    $("f-fimFuga").disabled = !(S.fugaVeic && !S.inop && !S.fugaPe);
     $("f-inop").disabled = !S.fugaVeic;
     $("f-resgate").disabled = !S.fugaVeic;
     $("f-fugaAgua").disabled = !temFuga;
@@ -949,7 +964,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     } else if (org === "uso de equipamento restrito e ocultacao facial") {
       t = "Durante o patrulhamento nas proximidades de uma QRU de boosting" + rankTxt + reg + ", identificamos o(s) requerente(s)" + vp + " fazendo uso de equipamento restrito e ocultação facial, em fundada suspeita de envolvimento nessa ocorrência.";
     } else {
-      t = "Recebemos uma denúncia" + (B.origem.trim() ? " (via " + B.origem.trim().toLowerCase() + ")" : "") + ", de uma QRU de boosting" + rankTxt + reg + ", Ao se deslocar para o referido local, encontramos o(s) requerente(s) " + crime + vp + ".";
+      t = "Recebemos uma denúncia" + (B.origem.trim() ? " (via " + B.origem.trim().toLowerCase() + ")" : "") + ", de uma QRU de boosting" + rankTxt + reg + ". Ao se deslocar para o referido local, encontramos o(s) requerente(s) " + crime + vp + ".";
     }
 
     var ap = B.apoios;
@@ -1020,7 +1035,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     L.push("");
     L.push("👮‍♂️ RESPONSABILIDADES:");
     L.push("→ Relatório: " + B.relatorio.trim());
-    L.push("→ Conducao: " + B.conducao.trim());
+    L.push("→ Condução: " + B.conducao.trim());
     L.push("→ Revista do veículo: " + B.revVeic.trim());
     L.push("→ Apreensão do veículo: " + B.apreVeic.trim());
     return L.join("\n");
@@ -1030,6 +1045,8 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     var rk = B.rank === "A" || B.rank === "S";
     if (!rk) { B.box = false; $("b-box").checked = false; }
     $("b-box").disabled = !rk;
+    if (B.rank !== "S") { B.spike = false; $("b-spike").checked = false; }
+    $("b-spike").disabled = B.rank !== "S";
     $("b-btn-add-apoio").disabled = B.apoios.length >= MAX_APOIO;
     if (!B.relatoManual) { B.relato = bGenRelato(); $("b-relato").value = B.relato; }
     $("b-btn-regen").hidden = !B.relatoManual;
