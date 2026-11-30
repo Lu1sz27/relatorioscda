@@ -261,7 +261,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
             <label class="check"><input type="checkbox" id="f-fugaAgua" data-k="fugaAgua"> Fuga aquática (pulou na água)</label>
           </div>
           <label>Como terminou a fuga de carro
-            <select id="f-fimFuga" data-k="fimFuga"><option value="">Não informar</option><option value="parou">Parou o veículo e se rendeu</option><option value="colisao">Colidiu o veículo</option><option value="cercado">Foi cercado pelas viaturas</option></select>
+            <select id="f-fimFuga" data-k="fimFuga"><option value="">Não informar</option><option value="parou">Parou o veículo e se rendeu</option><option value="colisao">Colidiu com o veículo</option><option value="cercado">Foi cercado pelas viaturas</option></select>
           </label>
           <label class="full">Relato (pode editar à mão)
             <textarea id="f-relato" data-k="relato" rows="7" placeholder="O relato aparece aqui depois que você escolher a QRU. Você pode editar à mão."></textarea>
@@ -657,7 +657,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
 
   var FIMFUGA = {
     parou: "Após acompanhamento, o indivíduo parou o veículo{fin} e se rendeu.",
-    colisao: "Após acompanhamento, o indivíduo colidiu o veículo{fin}.",
+    colisao: "Após acompanhamento, o indivíduo colidiu com o veículo{fin}.",
     cercado: "Após acompanhamento, o indivíduo foi cercado pelas viaturas{fin} e não teve mais por onde fugir."
   };
   function genRelato() {
