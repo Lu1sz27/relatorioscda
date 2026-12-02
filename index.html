@@ -653,7 +653,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
         </label>
         <p id="pf-erro" role="alert"></p>
         <div class="perfil-acoes">
-          <button type="submit" id="pf-ok">Entrar</button>
+          <button type="button" id="pf-ok">Entrar</button>
           <button type="button" id="pf-cancel" hidden>Cancelar</button>
           <button type="button" class="small" id="pf-apagar" hidden>Apagar meus dados</button>
         </div>
@@ -1040,8 +1040,8 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       if (antes && antes.focus) { try { antes.focus(); } catch (e) {} }
     }
     $("pf-nome").addEventListener("input", function () { $("pf-av").textContent = inicial(this.value); });
-    form.addEventListener("submit", function (e) {
-      e.preventDefault();
+    function salvar() {
+      var primeira = !editando;
       var o = {
         nome: $("pf-nome").value.trim().replace(/\s+/g, " "), badge: $("pf-badge").value.trim(),
         passaporte: $("pf-pass").value.trim(), patente: $("pf-patente").value.trim()
@@ -1052,6 +1052,12 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       P = o; gravar(P);
       S.me = P.nome; $("f-me").value = P.nome; update();
       mostrarChip(); fechar();
+      if (primeira) showTab("inicio");
+    }
+    $("pf-ok").addEventListener("click", salvar);
+    form.addEventListener("submit", function (e) { e.preventDefault(); salvar(); });
+    form.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); salvar(); }
     });
     $("pf-cancel").addEventListener("click", fechar);
     $("pf-apagar").addEventListener("click", function () {
