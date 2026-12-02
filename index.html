@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>[hidden]{display:none!important}body{margin:0}.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; margin-top: 14px; }
 .pm-item { appearance: none; font: inherit; cursor: pointer; padding: 0; text-align: left; border-radius: 10px; overflow: hidden; color: var(--fg); background: var(--surface); border: 1px solid var(--line); }
+.pm-item[hidden] { display: none; }
 .pm-item:hover { border-color: #f7b928; }
 .pm-item:focus-visible { outline: 3px solid #f7b928; outline-offset: 2px; }
 .pm-item img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #0b1220; }
@@ -560,7 +561,9 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     <div class="card">
       <h2>Perímetros Ações</h2>
       <p class="hint">Toque na imagem para abrir e dar zoom.</p>
+      <input type="text" id="pm-busca" placeholder="Pesquisar ação (ex.: fleeca, banco, joia)" autocomplete="off" aria-label="Pesquisar ação" style="margin-top:12px">
       <div class="pm-grid" id="pm-grid"></div>
+      <p class="pm-empty hint" id="pm-nada" hidden>Nenhuma ação encontrada.</p>
     </div>
   </section>
 
@@ -1438,6 +1441,18 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       });
       grid.appendChild(b);
     });
+    var busca = $("pm-busca"), nada = $("pm-nada");
+    function filtrar() {
+      var q = busca.value.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), n = 0;
+      document.querySelectorAll(".pm-item").forEach(function (b) {
+        var t = b.textContent.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        var show = !q || t.indexOf(q) >= 0;
+        b.hidden = !show; if (show) n++;
+      });
+      nada.hidden = n > 0 || !PERIMETROS.length;
+    }
+    busca.addEventListener("input", filtrar);
+    if (!PERIMETROS.length) busca.hidden = true;
     function close() { box.hidden = true; img.removeAttribute("src"); if (lastFocus) lastFocus.focus(); }
     function toggle() { img.classList.toggle("zoom"); }
     $("pm-close").addEventListener("click", close);
