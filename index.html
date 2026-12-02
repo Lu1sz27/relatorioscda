@@ -20,6 +20,24 @@
 #pm-view { flex: 1; overflow: auto; display: flex; padding: 0 10px 14px; }
 #pm-img { margin: auto; max-width: 100%; max-height: 100%; cursor: zoom-in; }
 #pm-img.zoom { max-width: none; max-height: none; width: 220%; cursor: zoom-out; }
+.perfil-btn { margin-left: auto; min-width: 0; max-width: 62%; display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 4px; border-radius: 99px; text-align: left; }
+.perfil-btn:hover { border-color: var(--badge); }
+.perfil-av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--badge); color: #10172a; font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
+.perfil-tx { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.perfil-tx b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.perfil-tx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .72rem; }
+@media (max-width: 480px) { .perfil-tx small { display: none; } .menu-title { font-size: 1.1rem; } }
+#perfil-box { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(5, 9, 18, .96); }
+#perfil-box[hidden] { display: none; }
+.perfil-card { width: min(440px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.perfil-top { height: 84px; background: linear-gradient(135deg, #1b2a4d, #0f1730 60%, #3a2f12); }
+.perfil-body { padding: 0 20px 20px; }
+.perfil-body .perfil-av { width: 72px; height: 72px; font-size: 2rem; margin-top: -36px; border: 5px solid var(--surface); }
+.perfil-body h2 { margin: 10px 0 2px; }
+.perfil-body p.hint { margin: 0 0 14px; }
+.perfil-body label { display: block; margin-bottom: 12px; }
+#pf-erro { color: #ff8a80; font-weight: 600; min-height: 1.2em; margin: 0 0 8px; font-size: .9rem; }
+.perfil-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>
 <title>Gerador de Relatório 1ºBPM</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -186,6 +204,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
   <div class="menubar">
     <button type="button" class="menu-btn" id="menu-btn" aria-label="Abrir menu" aria-haspopup="true" aria-expanded="false" aria-controls="menu-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
     <span class="menu-title" id="menu-title">Início</span>
+    <button type="button" class="perfil-btn" id="perfil-btn" aria-label="Meu perfil" hidden><span class="perfil-av" id="perfil-av"></span><span class="perfil-tx"><b id="perfil-nome"></b><small id="perfil-sub"></small></span></button>
   <nav class="tabs" id="menu-panel" role="tablist" aria-label="Seções do site" hidden>
     <button type="button" class="tab" role="tab" id="tab-btn-inicio" data-tab="inicio" aria-controls="tab-inicio" aria-selected="true">Início</button>
     <button type="button" class="tab" role="tab" id="tab-btn-relatorio" data-tab="relatorio" aria-controls="tab-relatorio" aria-selected="false">Relatório</button>
@@ -613,6 +632,35 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
 
 </div>
 
+  <div id="perfil-box" role="dialog" aria-modal="true" aria-labelledby="perfil-tit" hidden>
+    <form class="perfil-card" id="perfil-form" autocomplete="off" novalidate>
+      <div class="perfil-top"></div>
+      <div class="perfil-body">
+        <div class="perfil-av" id="pf-av" aria-hidden="true">?</div>
+        <h2 id="perfil-tit">Seu perfil</h2>
+        <p class="hint" id="pf-dica">Preencha uma vez. Os dados ficam salvos só neste navegador.</p>
+        <label>Nome
+          <input type="text" id="pf-nome" placeholder="Seu nome completo" required>
+        </label>
+        <label>Badge
+          <input type="text" id="pf-badge" placeholder="Ex.: 744" inputmode="text" required>
+        </label>
+        <label>Passaporte
+          <input type="text" id="pf-pass" placeholder="Ex.: 12345" inputmode="text" required>
+        </label>
+        <label>Patente (opcional)
+          <input type="text" id="pf-patente" placeholder="Ex.: Cabo">
+        </label>
+        <p id="pf-erro" role="alert"></p>
+        <div class="perfil-acoes">
+          <button type="submit" id="pf-ok">Entrar</button>
+          <button type="button" id="pf-cancel" hidden>Cancelar</button>
+          <button type="button" class="small" id="pf-apagar" hidden>Apagar meus dados</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
 
 <datalist id="dl-oc">
   <option value="ATMs e Registradoras">
@@ -952,6 +1000,70 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
 
   renderChips(); renderItems(); renderResgates(); syncInputs(); update();
   if (!S.me.trim()) $("fixed").open = true;
+
+  /* ---------- Perfil (primeira entrada) ---------- */
+  (function () {
+    var PKEY = "relatorio-1bpm-perfil-v1";
+    var box = $("perfil-box"), form = $("perfil-form"), P = null, editando = false, antes = null;
+    function ler() {
+      try {
+        var o = JSON.parse(localStorage.getItem(PKEY) || "null");
+        if (o && o.nome && o.badge && o.passaporte) return o;
+      } catch (e) {}
+      return null;
+    }
+    function gravar(o) { try { localStorage.setItem(PKEY, JSON.stringify(o)); } catch (e) {} }
+    function inicial(n) { return (n.trim().charAt(0) || "?").toUpperCase(); }
+    function mostrarChip() {
+      $("perfil-btn").hidden = !P;
+      if (!P) return;
+      $("perfil-av").textContent = inicial(P.nome);
+      $("perfil-nome").textContent = P.nome;
+      $("perfil-sub").textContent = (P.patente ? P.patente + " · " : "") + "Badge " + P.badge + " · Passaporte " + P.passaporte;
+    }
+    function abrir(edit) {
+      editando = edit; antes = document.activeElement;
+      var base = P || { nome: S.me || "", badge: "", passaporte: "", patente: "" };
+      $("pf-nome").value = base.nome; $("pf-badge").value = base.badge;
+      $("pf-pass").value = base.passaporte; $("pf-patente").value = base.patente || "";
+      $("pf-av").textContent = inicial(base.nome);
+      $("pf-erro").textContent = "";
+      $("perfil-tit").textContent = edit ? "Meu perfil" : "Bem-vindo! Crie seu perfil";
+      $("pf-ok").textContent = edit ? "Salvar" : "Entrar";
+      $("pf-cancel").hidden = !edit; $("pf-apagar").hidden = !edit;
+      box.hidden = false;
+      document.querySelector(".wrap").inert = true;
+      $("pf-nome").focus();
+    }
+    function fechar() {
+      box.hidden = true; document.querySelector(".wrap").inert = false;
+      if (antes && antes.focus) { try { antes.focus(); } catch (e) {} }
+    }
+    $("pf-nome").addEventListener("input", function () { $("pf-av").textContent = inicial(this.value); });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var o = {
+        nome: $("pf-nome").value.trim().replace(/\s+/g, " "), badge: $("pf-badge").value.trim(),
+        passaporte: $("pf-pass").value.trim(), patente: $("pf-patente").value.trim()
+      };
+      if (!o.nome) { $("pf-erro").textContent = "Informe o seu nome."; $("pf-nome").focus(); return; }
+      if (!o.badge) { $("pf-erro").textContent = "Informe o número da badge."; $("pf-badge").focus(); return; }
+      if (!o.passaporte) { $("pf-erro").textContent = "Informe o passaporte."; $("pf-pass").focus(); return; }
+      P = o; gravar(P);
+      S.me = P.nome; $("f-me").value = P.nome; update();
+      mostrarChip(); fechar();
+    });
+    $("pf-cancel").addEventListener("click", fechar);
+    $("pf-apagar").addEventListener("click", function () {
+      if (!confirm("Apagar seu perfil deste navegador?")) return;
+      try { localStorage.removeItem(PKEY); } catch (e) {}
+      P = null; mostrarChip(); fechar(); abrir(false);
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden && editando) fechar(); });
+    $("perfil-btn").addEventListener("click", function () { abrir(true); });
+    P = ler(); mostrarChip();
+    if (!P) abrir(false);
+  })();
 
   /* ---------- Aba Boosting ---------- */
   var BKEY = "relatorio-1bpm-boosting-v1";
@@ -1499,7 +1611,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     var r = m[2].toLowerCase();
     return m[1] + r.charAt(0).toUpperCase() + r.slice(1);
   }
-  var PULAR = { "f-header": 1, "f-ocorrencia": 1, "f-origem": 1, "b-origem": 1,  "f-relato": 1, "b-relato": 1 };
+  var PULAR = { "f-header": 1, "f-ocorrencia": 1, "f-origem": 1, "b-origem": 1, "pf-badge": 1, "pf-pass": 1, "f-relato": 1, "b-relato": 1 };
   document.addEventListener("focusout", function (e) {
     var el = e.target;
     if (!el || !el.tagName || PULAR[el.id]) return;
