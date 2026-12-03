@@ -32,6 +32,11 @@
 .perfil-card { width: min(460px, 100%); margin: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
 .perfil-top { position: relative; height: 120px; background: linear-gradient(135deg, #1b2a4d, #0f1730 60%, #3a2f12) center / cover no-repeat; }
 .perfil-top .pf-banner-acoes { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+.pf-arq { position: relative; display: inline-block; overflow: hidden; cursor: pointer; padding: 6px 10px; font-size: 13px; font-weight: 600; line-height: 1.3; border-radius: 4px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); }
+.pf-arq:hover { border-color: var(--accent); }
+.pf-arq:focus-within { outline: 3px solid #f7b928; outline-offset: 2px; }
+.pf-arq input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 100px; }
+.perfil-top .pf-arq { background: rgba(8, 12, 24, .72); }
 .perfil-top button { background: rgba(8, 12, 24, .72); backdrop-filter: blur(4px); }
 .perfil-body { padding: 0 20px 20px; }
 .pf-linha { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 14px; margin-top: -40px; }
@@ -637,13 +642,12 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
   <div id="perfil-box" role="dialog" aria-modal="true" aria-labelledby="perfil-tit" hidden>
     <form class="perfil-card" id="perfil-form" autocomplete="off" novalidate>
       <div class="perfil-top" id="pf-top">
-        <div class="pf-banner-acoes"><button type="button" class="small" id="pf-banner-btn">Alterar banner</button><button type="button" class="small" id="pf-banner-rm" hidden>Remover</button></div>
-        <input type="file" id="pf-banner-file" accept="image/*" hidden>
+        <div class="pf-banner-acoes"><label class="pf-arq" id="pf-banner-btn">Alterar banner<input type="file" id="pf-banner-file" accept="image/*"></label><button type="button" class="small" id="pf-banner-rm" hidden>Remover</button></div>
       </div>
       <div class="perfil-body">
         <div class="pf-linha">
           <div class="perfil-av" id="pf-av" aria-hidden="true">?</div>
-          <div class="pf-foto"><button type="button" class="small" id="pf-foto-btn">Escolher foto</button><button type="button" class="small" id="pf-foto-rm" hidden>Remover foto</button><input type="file" id="pf-file" accept="image/*" hidden></div>
+          <div class="pf-foto"><label class="pf-arq" id="pf-foto-btn">Escolher foto<input type="file" id="pf-file" accept="image/*"></label><button type="button" class="small" id="pf-foto-rm" hidden>Remover foto</button></div>
         </div>
         <h2 id="perfil-tit">Seu perfil</h2>
         <p class="hint" id="pf-dica">Preencha uma vez. Os dados ficam salvos só neste navegador.</p>
@@ -1034,15 +1038,25 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     var banner = "";
     function pintarBanner(b) { $("pf-top").style.backgroundImage = b ? "url(" + b + ")" : ""; $("pf-banner-rm").hidden = !b; }
     function reduzir(file, cb, W, H) {
-      var url = URL.createObjectURL(file), im = new Image();
-      im.onload = function () {
-        W = W || 192; H = H || 192; var c = document.createElement("canvas"); c.width = W; c.height = H;
-        var k = Math.min(im.width / W, im.height / H), sw = W * k, sh = H * k, sx = (im.width - sw) / 2, sy = (im.height - sh) / 2;
-        c.getContext("2d").drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
-        URL.revokeObjectURL(url); cb(c.toDataURL("image/jpeg", 0.82));
+      W = W || 192; H = H || 192;
+      function falha(msg) { $("pf-erro").textContent = msg; }
+      var rd = new FileReader();
+      rd.onerror = function () { falha("Não foi possível abrir esse arquivo. Tente outra foto."); };
+      rd.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          try {
+            var c = document.createElement("canvas"); c.width = W; c.height = H;
+            var k = Math.min(im.width / W, im.height / H), sw = W * k, sh = H * k, sx = (im.width - sw) / 2, sy = (im.height - sh) / 2;
+            var x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, W, H);
+            x.drawImage(im, sx, sy, sw, sh, 0, 0, W, H);
+            cb(c.toDataURL("image/jpeg", 0.82));
+          } catch (e) { falha("Não foi possível processar essa foto (" + (e && e.name || "erro") + "). Tente outra."); }
+        };
+        im.onerror = function () { falha("Esse formato de imagem não é aceito pelo navegador (ex.: HEIC). Tire um print da foto e envie o print."); };
+        im.src = rd.result;
       };
-      im.onerror = function () { URL.revokeObjectURL(url); cb(""); };
-      im.src = url;
+      rd.readAsDataURL(file);
     }
     function mostrarChip() {
       $("perfil-btn").hidden = !P;
@@ -1071,21 +1085,23 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       if (antes && antes.focus) { try { antes.focus(); } catch (e) {} }
     }
     $("pf-nome").addEventListener("input", function () { if (!foto) pintar($("pf-av"), "", this.value); });
-    $("pf-foto-btn").addEventListener("click", function () { $("pf-file").click(); });
     $("pf-file").addEventListener("change", function () {
-      var f = this.files && this.files[0]; this.value = "";
+      var inp = this, f = this.files && this.files[0];
       if (!f) return;
+      $("pf-erro").textContent = "Carregando foto…";
       reduzir(f, function (d) {
-        if (!d) { $("pf-erro").textContent = "Não foi possível ler essa imagem. Tente outra foto."; return; }
+        try { inp.value = ""; } catch (e) {}
+        if (!d) return;
         foto = d; $("pf-erro").textContent = ""; pintar($("pf-av"), foto, $("pf-nome").value); $("pf-foto-rm").hidden = false;
       });
     });
-    $("pf-banner-btn").addEventListener("click", function () { $("pf-banner-file").click(); });
     $("pf-banner-file").addEventListener("change", function () {
-      var f = this.files && this.files[0]; this.value = "";
+      var inp = this, f = this.files && this.files[0];
       if (!f) return;
+      $("pf-erro").textContent = "Carregando foto…";
       reduzir(f, function (d) {
-        if (!d) { $("pf-erro").textContent = "Não foi possível ler essa imagem. Tente outra."; return; }
+        try { inp.value = ""; } catch (e) {}
+        if (!d) return;
         banner = d; $("pf-erro").textContent = ""; pintarBanner(banner);
       }, 720, 240);
     });
