@@ -41,7 +41,8 @@
 .perfil-body { padding: 0 20px 20px; }
 .pf-linha { position: relative; z-index: 1; display: flex; align-items: flex-end; gap: 14px; margin-top: -40px; }
 .perfil-body .perfil-av { width: 80px; height: 80px; font-size: 2.2rem; border: 5px solid var(--surface); }
-.pf-foto { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 4px; }
+.pf-foto { display: flex; flex-wrap: nowrap; gap: 6px; padding-bottom: 4px; align-self: flex-end; min-width: 0; }
+.pf-foto .pf-arq, .pf-foto button { flex: none; display: inline-flex; align-items: center; white-space: nowrap; padding: 6px 9px; font-size: 12.5px; line-height: 1.3; height: 32px; box-sizing: border-box; }
 .perfil-body h2 { margin: 14px 0 4px; font-size: 1.35rem; }
 .perfil-body p.hint { margin: 0 0 16px; }
 .perfil-body label { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
@@ -642,12 +643,12 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
   <div id="perfil-box" role="dialog" aria-modal="true" aria-labelledby="perfil-tit" hidden>
     <form class="perfil-card" id="perfil-form" autocomplete="off" novalidate>
       <div class="perfil-top" id="pf-top">
-        <div class="pf-banner-acoes"><label class="pf-arq" id="pf-banner-btn">Alterar banner<input type="file" id="pf-banner-file" accept="image/*"></label><button type="button" class="small" id="pf-banner-rm" hidden>Remover</button></div>
+        <div class="pf-banner-acoes"><button type="button" class="small" id="pf-lapis" aria-label="Editar perfil" title="Editar perfil" hidden>✏️ Editar</button><label class="pf-arq" id="pf-banner-btn">Alterar banner<input type="file" id="pf-banner-file" accept="image/*"></label><button type="button" class="small" id="pf-banner-rm" hidden>Remover</button></div>
       </div>
       <div class="perfil-body">
         <div class="pf-linha">
           <div class="perfil-av" id="pf-av" aria-hidden="true">?</div>
-          <div class="pf-foto"><label class="pf-arq" id="pf-foto-btn">Escolher foto<input type="file" id="pf-file" accept="image/*"></label><button type="button" class="small" id="pf-foto-rm" hidden>Remover foto</button></div>
+          <div class="pf-foto"><label class="pf-arq" id="pf-foto-btn">Escolher foto<input type="file" id="pf-file" accept="image/*"></label><button type="button" class="small" id="pf-foto-rm" aria-label="Remover foto" hidden>Remover</button></div>
         </div>
         <h2 id="perfil-tit">Seu perfil</h2>
         <p class="hint" id="pf-dica">Preencha uma vez. Os dados ficam salvos só neste navegador.</p>
@@ -1017,7 +1018,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
   /* ---------- Perfil (primeira entrada) ---------- */
   (function () {
     var PKEY = "relatorio-1bpm-perfil-v1";
-    var box = $("perfil-box"), form = $("perfil-form"), P = null, editando = false, antes = null;
+    var box = $("perfil-box"), form = $("perfil-form"), P = null, modo = "novo", antes = null;
     function ler() {
       try {
         var o = JSON.parse(localStorage.getItem(PKEY) || "null");
@@ -1036,7 +1037,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       else { el.style.backgroundImage = ""; el.textContent = inicial(nome || ""); }
     }
     var banner = "";
-    function pintarBanner(b) { $("pf-top").style.backgroundImage = b ? "url(" + b + ")" : ""; $("pf-banner-rm").hidden = !b; }
+    function pintarBanner(b) { $("pf-top").style.backgroundImage = b ? "url(" + b + ")" : ""; $("pf-banner-rm").hidden = !b || modo === "ver"; }
     function reduzir(file, cb, W, H) {
       W = W || 192; H = H || 192;
       function falha(msg) { $("pf-erro").textContent = msg; }
@@ -1065,20 +1066,33 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       $("perfil-nome").textContent = P.nome;
       $("perfil-sub").textContent = (P.patente ? P.patente + " · " : "") + "Badge " + P.badge + " · Passaporte " + P.passaporte;
     }
-    function abrir(edit) {
-      editando = edit; antes = document.activeElement;
+    function carregar() {
       var base = P || { nome: S.me || "", badge: "", passaporte: "", patente: "" };
       $("pf-nome").value = base.nome; $("pf-badge").value = base.badge;
       $("pf-pass").value = base.passaporte; $("pf-patente").value = base.patente || "";
-      foto = base.foto || ""; pintar($("pf-av"), foto, base.nome); $("pf-foto-rm").hidden = !foto;
-      banner = base.banner || ""; pintarBanner(banner);
+      foto = base.foto || ""; pintar($("pf-av"), foto, base.nome);
+      banner = base.banner || "";
       $("pf-erro").textContent = "";
-      $("perfil-tit").textContent = edit ? "Meu perfil" : "Bem-vindo! Crie seu perfil";
-      $("pf-ok").textContent = edit ? "Salvar" : "Entrar";
-      $("pf-cancel").hidden = !edit; $("pf-apagar").hidden = !edit;
+    }
+    function setModo(m) {
+      modo = m; var ver = m === "ver";
+      ["pf-nome", "pf-badge", "pf-pass", "pf-patente"].forEach(function (id) { $(id).readOnly = ver; });
+      $("pf-patente").placeholder = ver ? "Não informada" : "Ex.: Cabo";
+      $("pf-foto-btn").hidden = ver; $("pf-banner-btn").hidden = ver;
+      $("pf-foto-rm").hidden = ver || !foto; pintarBanner(banner);
+      $("pf-lapis").hidden = !ver;
+      $("pf-ok").hidden = ver; $("pf-ok").textContent = m === "novo" ? "Entrar" : "Salvar";
+      $("pf-cancel").hidden = m === "novo"; $("pf-cancel").textContent = ver ? "Fechar" : "Cancelar";
+      $("pf-apagar").hidden = m !== "editar";
+      $("perfil-tit").textContent = m === "novo" ? "Bem-vindo! Crie seu perfil" : (ver ? "Meu perfil" : "Editar perfil");
+      $("pf-dica").textContent = m === "novo" ? "Preencha uma vez. Os dados ficam salvos só neste navegador." : (ver ? "Toque no lápis para editar." : "Altere o que quiser e toque em Salvar.");
+    }
+    function abrir(m) {
+      antes = document.activeElement;
+      carregar(); setModo(m);
       box.hidden = false;
       document.querySelector(".wrap").inert = true;
-      $("pf-nome").focus();
+      (m === "ver" ? $("pf-lapis") : $("pf-nome")).focus();
     }
     function fechar() {
       box.hidden = true; document.querySelector(".wrap").inert = false;
@@ -1110,7 +1124,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       foto = ""; pintar($("pf-av"), "", $("pf-nome").value); $("pf-foto-rm").hidden = true;
     });
     function salvar() {
-      var primeira = !editando;
+      var primeira = modo === "novo";
       var o = {
         nome: nomeProprio($("pf-nome").value), foto: foto, banner: banner, badge: $("pf-badge").value.trim(),
         passaporte: $("pf-pass").value.trim(), patente: $("pf-patente").value.trim()
@@ -1120,25 +1134,29 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
       if (!o.passaporte) { $("pf-erro").textContent = "Informe o passaporte."; $("pf-pass").focus(); return; }
       P = o; gravar(P);
       S.me = P.nome; $("f-me").value = P.nome; update();
-      mostrarChip(); fechar();
-      if (primeira) showTab("inicio");
+      mostrarChip();
+      if (primeira) { fechar(); showTab("inicio"); }
+      else { carregar(); setModo("ver"); $("pf-lapis").focus(); }
     }
     $("pf-ok").addEventListener("click", salvar);
     form.addEventListener("submit", function (e) { e.preventDefault(); salvar(); });
     form.addEventListener("keydown", function (e) {
-      if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); salvar(); }
+      if (e.key === "Enter" && e.target.tagName === "INPUT" && modo !== "ver") { e.preventDefault(); salvar(); }
     });
-    $("pf-cancel").addEventListener("click", fechar);
+    $("pf-cancel").addEventListener("click", function () {
+      if (modo === "editar") { carregar(); setModo("ver"); $("pf-lapis").focus(); } else fechar();
+    });
+    $("pf-lapis").addEventListener("click", function () { setModo("editar"); $("pf-nome").focus(); });
     $("pf-apagar").addEventListener("click", function () {
       if (!confirm("Apagar seu perfil deste navegador?")) return;
       try { localStorage.removeItem(PKEY); } catch (e) {}
-      P = null; mostrarChip(); fechar(); abrir(false);
+      P = null; mostrarChip(); fechar(); abrir("novo");
     });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden && editando) fechar(); });
-    $("perfil-btn").addEventListener("click", function () { abrir(true); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !box.hidden && modo !== "novo") fechar(); });
+    $("perfil-btn").addEventListener("click", function () { abrir("ver"); });
     P = ler(); mostrarChip();
     if (P) { S.me = P.nome; $("f-me").value = P.nome; update(); }
-    if (!P) abrir(false);
+    if (!P) abrir("novo");
   })();
 
   /* ---------- Aba Boosting ---------- */
