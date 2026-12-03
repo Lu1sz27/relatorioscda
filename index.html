@@ -1691,14 +1691,14 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     return t.replace(/\S+/g, function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); });
   }
   var NOMES = /^(f-me|f-team|f-dono|f-revistaPor|f-relatorio|f-conducao|f-revVeic|f-apreVeic|b-dono|b-revistaPor|b-relatorio|b-conducao|b-revVeic|b-apreVeic|pf-nome|a-pol-\d+)$/;
-  var PULAR = { "f-header": 1, "f-ocorrencia": 1, "f-origem": 1, "b-origem": 1, "pf-badge": 1, "pf-pass": 1, "f-relato": 1, "b-relato": 1 };
+  var PULAR = { "f-header": 1, "f-ocorrencia": 1, "f-origem": 1, "b-origem": 1, "pf-badge": 1, "pf-pass": 1, "pm-busca": 1, "f-relato": 1, "b-relato": 1 };
   document.addEventListener("focusout", function (e) {
     var el = e.target;
     if (!el || !el.tagName || PULAR[el.id]) return;
     var novo;
     if (el.tagName === "INPUT" && el.type === "text") {
       if (el.style.textTransform === "lowercase") return;
-      novo = NOMES.test(el.id) ? nomeProprio(el.value) : cap(el.value);
+      novo = nomeProprio(el.value);
     } else if (el.tagName === "TEXTAREA") {
       novo = el.id === "f-team" ? el.value.split("\n").map(nomeProprio).join("\n") : cap(el.value);
     } else return;
