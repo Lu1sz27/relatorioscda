@@ -277,12 +277,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
 
       <input type="hidden" id="f-header" data-k="header">
       <input type="hidden" id="f-me" data-k="me">
-      <section class="card" id="equipe">
-        <h2>Equipe</h2>
-        <label>Parceiros (um nome por linha, aparecem como sugestão)
-          <textarea id="f-team" data-k="team" rows="3" placeholder="Nome do parceiro 1&#10;Nome do parceiro 2"></textarea>
-        </label>
-      </section>
+      <input type="hidden" id="f-team" data-k="team">
 
       <section class="card">
         <h2>Ocorrência</h2>
@@ -722,6 +717,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
   var S = load();
+  S.team = ""; // equipe não é mais usada (o policial digita os nomes à mão)
   if (!Array.isArray(S.resgates)) S.resgates = [];
   if (S.rModelo || S.rPlaca || S.rDono || S.rCor) {
     S.resgates.push({ modelo: S.rModelo || "", placa: S.rPlaca || "", dono: S.rDono || "", cor: S.rCor || "" });
@@ -1029,7 +1025,7 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
     function gravar(o) { try { localStorage.setItem(PKEY, JSON.stringify(o)); } catch (e) {} }
     function inicial(n) { return (n.trim().charAt(0) || "?").toUpperCase(); }
     function nomeProprio(t) {
-      return t.trim().replace(/\s+/g, " ").toLowerCase().replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); });
+      return t.trim().replace(/\s+/g, " ").replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); });
     }
     var foto = "";
     function pintar(el, f, nome) {
@@ -1702,11 +1698,11 @@ pre#out, pre#b-out, pre#a-out, pre#k-out {
 (function () {
   function cap(t) {
     var m = /^(\s*)([\s\S]*)$/.exec(t);
-    var r = m[2].toLowerCase();
+    var r = m[2];
     return m[1] + r.charAt(0).toUpperCase() + r.slice(1);
   }
   function nomeProprio(t) {
-    return t.replace(/\S+/g, function (w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); });
+    return t.replace(/\S+/g, function (w) { return w.charAt(0).toUpperCase() + w.slice(1); });
   }
   var NOMES = /^(f-me|f-team|f-dono|f-revistaPor|f-relatorio|f-conducao|f-revVeic|f-apreVeic|b-dono|b-revistaPor|b-relatorio|b-conducao|b-revVeic|b-apreVeic|pf-nome|a-pol-\d+)$/;
   var PULAR = { "f-header": 1, "f-ocorrencia": 1, "f-origem": 1, "b-origem": 1, "pf-badge": 1, "pf-pass": 1, "pm-busca": 1, "f-relato": 1, "b-relato": 1 };
